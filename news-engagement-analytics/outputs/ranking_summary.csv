@@ -1,0 +1,3 @@
+selection_method,selected_articles,selected_high_share,precision
+Logistic regression,1391,503,0.361610
+Training channel-rate baseline,1391,506,0.363767

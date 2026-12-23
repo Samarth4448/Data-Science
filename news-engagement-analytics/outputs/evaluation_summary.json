@@ -1,0 +1,67 @@
+{
+  "dataset_sha256": "dba2ae526f62ccef6f2f8efb53b0268319f4d0d2719bb98d88958cfe31d58a22",
+  "source_doi": "10.24432/C5NS3V",
+  "high_share_threshold": 2900.0,
+  "selection_capacity": 0.2,
+  "qa": {
+    "raw_rows": 39644,
+    "unique_eligible_rows": 39644,
+    "duplicate_urls_removed": 0,
+    "invalid_target_rows_removed": 0,
+    "invalid_rates_replaced_with_missing": 3,
+    "feature_count": 40,
+    "invalid_by_feature": {
+      "n_unique_tokens": 1,
+      "n_non_stop_words": 1,
+      "n_non_stop_unique_tokens": 1,
+      "global_subjectivity": 0,
+      "global_rate_positive_words": 0,
+      "global_rate_negative_words": 0,
+      "rate_positive_words": 0,
+      "rate_negative_words": 0,
+      "title_subjectivity": 0,
+      "abs_title_subjectivity": 0,
+      "global_sentiment_polarity": 0,
+      "avg_positive_polarity": 0,
+      "min_positive_polarity": 0,
+      "max_positive_polarity": 0,
+      "avg_negative_polarity": 0,
+      "min_negative_polarity": 0,
+      "max_negative_polarity": 0,
+      "title_sentiment_polarity": 0,
+      "abs_title_sentiment_polarity": 0
+    }
+  },
+  "split": [
+    {
+      "split": "train",
+      "articles": 25902,
+      "first_publication_date": "2013-01-07",
+      "last_publication_date": "2014-05-27",
+      "high_share_rate": 0.2572774303142614
+    },
+    {
+      "split": "validation",
+      "articles": 6788,
+      "first_publication_date": "2014-05-28",
+      "last_publication_date": "2014-09-13",
+      "high_share_rate": 0.22672362993517972
+    },
+    {
+      "split": "test",
+      "articles": 6954,
+      "first_publication_date": "2014-09-14",
+      "last_publication_date": "2014-12-31",
+      "high_share_rate": 0.20520563704342823
+    }
+  ],
+  "test_random_expected_precision": 0.20520563704342823,
+  "test_channel_baseline_precision": 0.3637670740474479,
+  "test_model_precision": 0.3616103522645579,
+  "test_model_lift_vs_random": 0.7621852765576285,
+  "test_model_lift_vs_channel": -0.005928853754940677,
+  "test_model_roc_auc": 0.669909290304372,
+  "test_model_average_precision": 0.33911336021283905,
+  "test_model_selected_articles": 1391,
+  "test_model_selected_high_share": 503
+}

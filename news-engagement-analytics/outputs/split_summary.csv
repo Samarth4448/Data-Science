@@ -1,0 +1,4 @@
+split,articles,first_publication_date,last_publication_date,high_share_rate
+train,25902,2013-01-07,2014-05-27,0.257277
+validation,6788,2014-05-28,2014-09-13,0.226724
+test,6954,2014-09-14,2014-12-31,0.205206
