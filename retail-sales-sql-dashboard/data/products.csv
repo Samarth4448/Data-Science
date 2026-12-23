@@ -1,0 +1,10 @@
+product_id,category,product,unit_price
+P01,Home,Desk lamp,850
+P02,Home,Storage box,500
+P03,Home,Mug,250
+P04,Electronics,Headphones,2300
+P05,Electronics,Power bank,1500
+P06,Electronics,USB hub,900
+P07,Fashion,T-shirt,650
+P08,Fashion,Backpack,1200
+P09,Fashion,Cap,350

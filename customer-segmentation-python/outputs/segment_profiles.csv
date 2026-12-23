@@ -1,0 +1,4 @@
+cluster,customers,median_recency_days,median_orders,median_spend_inr,total_spend_inr,segment,share_of_customers_pct
+2,351,15.0,12.0,16275.76,5663627.1,Spend rank 1,39.0
+0,298,43.0,6.0,6574.91,1916205.13,Spend rank 2,33.11
+1,251,106.0,2.0,1785.12,450492.43,Spend rank 3,27.89

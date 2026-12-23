@@ -1,0 +1,5 @@
+region,net_revenue,orders,avg_completed_order_value
+West,4050452.5,2700,1606.68
+East,4014282.5,2555,1682.43
+South,3543262.5,2413,1569.2
+North,3473322.5,2332,1589.62
