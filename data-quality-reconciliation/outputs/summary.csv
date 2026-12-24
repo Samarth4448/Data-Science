@@ -1,0 +1,9 @@
+metric,value
+source_rows,10000
+target_rows,10003
+target_distinct_keys,9999
+affected_keys_including_missing,25
+missing_source_keys,3
+quarantined_target_rows,26
+accepted_target_rows,9977
+release_decision,FAIL
