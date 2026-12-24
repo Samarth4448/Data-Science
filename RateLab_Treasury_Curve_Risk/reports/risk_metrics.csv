@@ -1,0 +1,3 @@
+confidence,observations,historical_var_usd,historical_es_usd,portfolio_market_value_usd
+0.95,252,7919.68111655605,9674.962939046682,1000000.0
+0.99,252,10705.712244975235,11542.21208475758,1000000.0

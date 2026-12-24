@@ -1,0 +1,18 @@
+{
+  "raw_rows": 8757,
+  "panel_rows": 4504,
+  "panel_start": "2007-01-02",
+  "panel_end": "2024-12-31",
+  "folds": 95,
+  "predictions_per_model": 1979,
+  "best_model": "no_change",
+  "best_mae_bp": 19.07579585649318,
+  "baseline_mae_bp": 19.07579585649318,
+  "best_learned_model": "ridge",
+  "best_learned_mae_bp": 20.181648192576965,
+  "sum_pca_variance": 0.9814968749674013,
+  "portfolio_dv01_usd": 753.6436874312494,
+  "var95_usd": 7919.68111655605,
+  "stress_up100bp": -69910.00904346307,
+  "all_folds_purge_pass": true
+}

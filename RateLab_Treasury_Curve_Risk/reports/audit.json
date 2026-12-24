@@ -1,0 +1,29 @@
+{
+  "source": "https://home.treasury.gov/system/files/276/yield-curve-rates-1990-2024.csv",
+  "sha256": "258a594eb64e9d21d9e8574b0b8580b0a5230dce56bb284ec6aa49a9a260897f",
+  "raw_rows": 8757,
+  "raw_start": "1990-01-02",
+  "raw_end": "2024-12-31",
+  "eligible_rows": 4505,
+  "clean_rows": 4504,
+  "missing_core_rows": 1,
+  "missing_by_tenor": {
+    "3 Mo": 4,
+    "6 Mo": 1,
+    "1 Yr": 1,
+    "2 Yr": 1,
+    "3 Yr": 1,
+    "5 Yr": 1,
+    "7 Yr": 1,
+    "10 Yr": 1,
+    "20 Yr": 1,
+    "30 Yr": 1
+  },
+  "panel_start": "2007-01-02",
+  "panel_end": "2024-12-31",
+  "horizon_observations": 21,
+  "test_start": "2017-01-01",
+  "forecast_folds": 95,
+  "test_observations": 1979,
+  "research_snapshot": true
+}

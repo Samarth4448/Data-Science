@@ -13,6 +13,8 @@ This repository brings together introductory Python practice and reproducible an
 | [News engagement analytics](news-engagement-analytics/) | SQL, Python, scikit-learn, Excel | 39,644 public historical news articles, chronological holdout, ranking benchmark, reconciliation and dashboard |
 | [Data quality & reconciliation](data-quality-reconciliation/) | Python, SQLite, SQL | 10,000 synthetic source orders, 25 affected keys, exception report and release gate |
 
+| [RateLab — Treasury curve research & risk](RateLab_Treasury_Curve_Risk/) | Python, pandas, scikit-learn, SQLite, HTML | 4,504 real daily observations; 95 purged walk-forward folds; benchmark comparison, PCA, DV01, scenario stress and VaR; nine tests |
+
 Each project's README explains the business question, method, results, limitations and reproduction steps. Existing introductory notebook files remain available at the root.
 
 ## Next steps
