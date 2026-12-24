@@ -1,0 +1,11 @@
+rule,affected_keys
+duplicate_key,4
+invalid_date,2
+invalid_discount,2
+invalid_quantity,2
+invalid_return_flag,2
+missing_from_target,3
+source_value_mismatch,16
+unexpected_target_key,2
+unknown_or_missing_customer,4
+unknown_or_missing_product,2
