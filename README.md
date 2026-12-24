@@ -11,6 +11,7 @@ This repository brings together introductory Python practice and reproducible an
 | [Retail sales analysis](retail-sales-sql-dashboard/) | SQL (SQLite), Python, Excel | 10,000 synthetic transactions, revenue KPIs, product rankings, cohort retention, workbook and dashboard |
 | [Customer segmentation](customer-segmentation-python/) | Python, Pandas, scikit-learn | 900 synthetic customer profiles, RFM features, K-means model comparison and visualizations |
 | [News engagement analytics](news-engagement-analytics/) | SQL, Python, scikit-learn, Excel | 39,644 public historical news articles, chronological holdout, ranking benchmark, reconciliation and dashboard |
+| [Data quality & reconciliation](data-quality-reconciliation/) | Python, SQLite, SQL | 10,000 synthetic source orders, 25 affected keys, exception report and release gate |
 
 Each project's README explains the business question, method, results, limitations and reproduction steps. Existing introductory notebook files remain available at the root.
 
