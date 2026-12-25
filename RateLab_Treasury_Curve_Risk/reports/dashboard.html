@@ -251,4 +251,269 @@
     </tr>
   </tbody>
 </table></div><p>One-day historical yield shocks from 252 observations applied to the archive-end hypothetical book. 99% expected shortfall is based on few extreme observations; it is particularly uncertain.</p></section>
-    <section id="audit"><h2>04 · Data and validation audit</h2><div class="card"><ul><li>Official source: <a href="https://home.treasury.gov/system/files/276/yield-curve-rates-1990-2024.csv">U.S. Treasury CSV archive (1990–2024)</a>.</li><li>Archive rows: 8,757; analysis from 2007-01-02 to 2024-12-31; excluded 1 incomplete rows from the eligible date range, no interpolation.</li><li>SHA-256: <code>258a594eb64e9d21d9e8574b0b8580b0a5230dce56bb284ec6aa49a9a260897f</code></li><li>Purged training labels: 95 folds, all strictly pre-test.</li><li>Observation dates do not represent true vintage data. Historical files can contain revisions; Treasury rates are typically published by 6 PM ET, so no same-day execution is assumed.</li><li>2021 Treasury interpolation methodology change and historical missing tenor coverage constrain comparability; model risks and uncertainty remain.</li><li>No trades, transaction costs, carry, rebalancing, market liquidity, realized investment gains or promises of returns are represented.</li></ul></div></section><footer><small>Portfolio research · reproducible snapshot · data attribution and methodology in repository README.</small></footer></main></body></html>
+    <section id="audit"><h2>04 · Data and validation audit</h2><div class="card"><ul><li>Official source: <a href="https://home.treasury.gov/system/files/276/yield-curve-rates-1990-2024.csv">U.S. Treasury CSV archive (1990–2024)</a>.</li><li>Archive rows: 8,757; analysis from 2007-01-02 to 2024-12-31; excluded 1 incomplete rows from the eligible date range, no interpolation.</li><li>SHA-256: <code>258a594eb64e9d21d9e8574b0b8580b0a5230dce56bb284ec6aa49a9a260897f</code></li><li>Purged training labels: 95 folds, all strictly pre-test.</li><li>Observation dates do not represent true vintage data. Historical files can contain revisions; Treasury rates are typically published by 6 PM ET, so no same-day execution is assumed.</li><li>2021 Treasury interpolation methodology change and historical missing tenor coverage constrain comparability; model risks and uncertainty remain.</li><li>No trades, transaction costs, carry, rebalancing, market liquidity, realized investment gains or promises of returns are represented.</li></ul></div></section><section id="discount"><h2>05 · Bootstrapped discount curve and key-rate risk</h2>
+        <p>Illustrative semiannual discount curve inferred from interpolated CMT par rates, not an observed market spot curve. The original risk proxy remains available for comparison.</p>
+        <div class="callout">Parallel DV01: 755.63 USD/bp; summed key-rate DV01: 755.63 USD/bp. Independent bump residual: 0.000401 USD/bp.</div>
+        <h3>Par-bond key-rate sensitivities</h3><div class="table-scroll"><table class="dataframe data">
+  <thead>
+    <tr style="text-align: right;">
+      <th>tenor</th>
+      <th>bond_2_yr_dv01_usd</th>
+      <th>bond_5_yr_dv01_usd</th>
+      <th>bond_10_yr_dv01_usd</th>
+      <th>bond_30_yr_dv01_usd</th>
+      <th>book_dv01_usd</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>6 Mo</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>0.00</td>
+      <td>0.00</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
+      <td>1 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>0.00</td>
+      <td>-0.00</td>
+      <td>-0.000</td>
+    </tr>
+    <tr>
+      <td>2 Yr</td>
+      <td>47.471</td>
+      <td>0.000</td>
+      <td>-0.00</td>
+      <td>-0.00</td>
+      <td>47.471</td>
+    </tr>
+    <tr>
+      <td>3 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>0.00</td>
+      <td>-0.00</td>
+      <td>-0.000</td>
+    </tr>
+    <tr>
+      <td>5 Yr</td>
+      <td>0.000</td>
+      <td>111.389</td>
+      <td>0.00</td>
+      <td>-0.00</td>
+      <td>111.389</td>
+    </tr>
+    <tr>
+      <td>7 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>0.00</td>
+      <td>0.00</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
+      <td>10 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>199.91</td>
+      <td>-0.00</td>
+      <td>199.910</td>
+    </tr>
+    <tr>
+      <td>20 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>0.00</td>
+      <td>0.00</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
+      <td>30 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>0.00</td>
+      <td>396.86</td>
+      <td>396.860</td>
+    </tr>
+  </tbody>
+</table></div>
+        <h3>3% off-par coupon sensitivity case</h3><div class="table-scroll"><table class="dataframe data">
+  <thead>
+    <tr style="text-align: right;">
+      <th>tenor</th>
+      <th>bond_2_yr_dv01_usd</th>
+      <th>bond_5_yr_dv01_usd</th>
+      <th>bond_10_yr_dv01_usd</th>
+      <th>bond_30_yr_dv01_usd</th>
+      <th>book_dv01_usd</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>6 Mo</td>
+      <td>-0.070</td>
+      <td>-0.068</td>
+      <td>-0.063</td>
+      <td>-0.027</td>
+      <td>-0.229</td>
+    </tr>
+    <tr>
+      <td>1 Yr</td>
+      <td>-0.250</td>
+      <td>-0.243</td>
+      <td>-0.223</td>
+      <td>-0.098</td>
+      <td>-0.813</td>
+    </tr>
+    <tr>
+      <td>2 Yr</td>
+      <td>47.073</td>
+      <td>-0.565</td>
+      <td>-0.518</td>
+      <td>-0.227</td>
+      <td>45.762</td>
+    </tr>
+    <tr>
+      <td>3 Yr</td>
+      <td>0.000</td>
+      <td>-1.455</td>
+      <td>-1.333</td>
+      <td>-0.585</td>
+      <td>-3.373</td>
+    </tr>
+    <tr>
+      <td>5 Yr</td>
+      <td>0.000</td>
+      <td>109.713</td>
+      <td>-2.766</td>
+      <td>-1.213</td>
+      <td>105.734</td>
+    </tr>
+    <tr>
+      <td>7 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>-5.343</td>
+      <td>-2.343</td>
+      <td>-7.686</td>
+    </tr>
+    <tr>
+      <td>10 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>195.044</td>
+      <td>-11.698</td>
+      <td>183.347</td>
+    </tr>
+    <tr>
+      <td>20 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>-35.861</td>
+      <td>-35.861</td>
+    </tr>
+    <tr>
+      <td>30 Yr</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>0.000</td>
+      <td>367.011</td>
+      <td>367.011</td>
+    </tr>
+  </tbody>
+</table></div>
+        <h3>Exact curve repricing vs linear approximation</h3><div class="table-scroll"><table class="dataframe data">
+  <thead>
+    <tr style="text-align: right;">
+      <th>scenario</th>
+      <th>discount_curve_exact_pnl_usd</th>
+      <th>key_rate_linear_pnl_usd</th>
+      <th>nonlinear_residual_usd</th>
+      <th>original_yield_proxy_pnl_usd</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>parallel_up_100bp</td>
+      <td>-70076.305</td>
+      <td>-75562.939</td>
+      <td>5486.635</td>
+      <td>-69910.009</td>
+    </tr>
+    <tr>
+      <td>parallel_down_100bp</td>
+      <td>81947.488</td>
+      <td>75562.939</td>
+      <td>6384.549</td>
+      <td>81707.295</td>
+    </tr>
+    <tr>
+      <td>bear_steepener</td>
+      <td>-44902.455</td>
+      <td>-48064.264</td>
+      <td>3161.809</td>
+      <td>-43659.843</td>
+    </tr>
+    <tr>
+      <td>bull_flattener</td>
+      <td>51588.124</td>
+      <td>48064.264</td>
+      <td>3523.860</td>
+      <td>53076.834</td>
+    </tr>
+    <tr>
+      <td>belly_up_75bp</td>
+      <td>-13317.517</td>
+      <td>-13525.526</td>
+      <td>208.009</td>
+      <td>-13296.748</td>
+    </tr>
+    <tr>
+      <td>PC1_plus_3sd</td>
+      <td>-11736.873</td>
+      <td>-11873.575</td>
+      <td>136.702</td>
+      <td>-11711.145</td>
+    </tr>
+    <tr>
+      <td>PC1_minus_3sd</td>
+      <td>12013.428</td>
+      <td>11873.575</td>
+      <td>139.853</td>
+      <td>11974.587</td>
+    </tr>
+    <tr>
+      <td>PC2_plus_3sd</td>
+      <td>-3059.265</td>
+      <td>-3077.517</td>
+      <td>18.252</td>
+      <td>-3046.379</td>
+    </tr>
+    <tr>
+      <td>PC2_minus_3sd</td>
+      <td>3095.927</td>
+      <td>3077.517</td>
+      <td>18.410</td>
+      <td>3092.422</td>
+    </tr>
+    <tr>
+      <td>PC3_plus_3sd</td>
+      <td>-399.867</td>
+      <td>-400.624</td>
+      <td>0.758</td>
+      <td>-398.699</td>
+    </tr>
+    <tr>
+      <td>PC3_minus_3sd</td>
+      <td>401.383</td>
+      <td>400.624</td>
+      <td>0.759</td>
+      <td>401.037</td>
+    </tr>
+  </tbody>
+</table></div>
+        <p>Positive residuals under large shocks reflect nonlinear repricing, not realized gains. Model methodology and limitations: docs/discount_curve.md.</p></section><footer><small>Portfolio research · reproducible snapshot · data attribution and methodology in repository README.</small></footer></main></body></html>

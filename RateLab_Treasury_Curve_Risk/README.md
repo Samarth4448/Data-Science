@@ -77,3 +77,9 @@ The values are CMT par yields derived from indicative secondary-market quotation
 This is a research prototype. Forecast performance is not investment performance. A static $1m fictional par-bond book is repriced using its maturity-specific yield rather than a full spot-rate term structure. There is no live portfolio, leverage, execution pricing, transaction-cost model, cashflow-based hedge optimization, or claim of a profitable trading strategy. The model assessment is based on a fixed archive through December 2024 and should not be used as a current market forecast.
 
 Results, units and uncertainty are available in the generated dashboard; see methodology.
+
+## v0.2: curve bootstrap and key-rate DV01
+
+A separate discount-curve engine now linearly interpolates the nine published CMT par rates to a 60-point semiannual grid, bootstraps positive discount factors and revalues coupon cash flows. It preserves the original proxy model for comparison. Outputs include independent key-rate and parallel bump reconciliation, exact versus linear stress results and a 3% off-par-coupon book sensitivity illustration. Six new numerical tests validate the methodology. See [methodology](docs/discount_curve.md), [key-rate sensitivities](reports/key_rate_dv01.csv), [off-par risk](reports/off_par_key_rate_dv01.csv), [scenario comparison](reports/discount_stress.csv) and [reconciliation](reports/discount_checks.json).
+
+Verified frozen-snapshot results: full-curve par-book market value $1,000,000, parallel DV01 $755.629795/bp, summed key-rate DV01 $755.629394/bp (difference about $0.000401/bp). A +100 bp scenario produces an exact −$70,076.30 revaluation versus a linear −$75,562.94; this is theoretical stress, not actual loss. The separate 3% off-par coupon book values at $876,467.69, with parallel DV01 $653.891823/bp. All 15 local tests passed (nine original plus six new). The earlier v0.1 figures remain unchanged.

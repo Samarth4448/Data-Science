@@ -10,3 +10,7 @@
 * `stress_scenarios`: specified maturity-wide rate shocks in bp plus exact proxy cash-flow repricing P&L in USD.
 * `historical_pnl`: one-day historical shock date; theoretical P&L from repricing the static portfolio.
 * `risk_metrics`: confidence level, scenario count, VaR, expected shortfall and hypothetical market value (USD).
+* `discount_curve`: 60 semiannual maturities, positive bootstrapped discount factors, annual nominal semiannual zero rate in percentage points. The source par coupons are linearly interpolated; this is not an observed zero-rate curve.
+* `key_rate_dv01`, `off_par_key_rate_dv01`: central-difference sensitivity for each CMT **par-rate** node in USD per bp, by bond and summed book. The latter keeps the same faces and maturities but uses 3% fixed coupons, demonstrating cash-flow sensitivity away from par.
+* `discount_stress`: existing scenario shocks revalued under the bootstrapped curve, first-order key-rate approximation, nonlinear residual, and original maturity-yield proxy P&L; all in USD.
+* `discount_checks.json`: initial theoretical values and central-difference reconciliation between full parallel and summed key-rate sensitivities.

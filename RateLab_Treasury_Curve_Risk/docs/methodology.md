@@ -15,3 +15,7 @@ The current v0.1 is a working portfolio research prototype, not a claim that wor
 * Week 1: data contract, official source snapshot, missing dates/revisions investigation, SQLite schema, baseline feature tests.
 * Week 2: pre-registered alternative forecast experiments (horizon sensitivity, year/regime robustness, alternative purged validation), improve bootstrap diagnostics, document model failure cases.
 * Week 3: genuine zero-coupon discount curve construction, cashflow-level key-rate duration/hedge attribution, expanded dashboard review, CI and a reproducible release tag. Publish only verified results and record actual progress without backdating.
+
+## v0.2 update: bootstrapped discount curve
+
+The first part of the Week 3 roadmap is now implemented as a research-only par-to-discount bootstrap, separate from the original maturity-yield proxy. It calibrates a 60-point semiannual grid and assesses key-rate DV01 and exact scenario revaluation, with a separate off-par coupon sensitivity example. Reconciliation, limitations, units and implementation equations are documented in [discount_curve.md](discount_curve.md). Full arbitrage-free curve construction, market-convention cash flows and hedge attribution remain future work.

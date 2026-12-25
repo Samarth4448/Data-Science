@@ -1,0 +1,9 @@
+{
+  "base_value_usd": 1000000.0,
+  "parallel_dv01_usd": 755.6297949884902,
+  "sum_key_rate_dv01_usd": 755.6293941301701,
+  "central_difference_residual_usd": 0.00040085832006298006,
+  "off_par_value_usd": 876467.6942900498,
+  "off_par_parallel_dv01_usd": 653.8918230949203,
+  "off_par_sum_key_rate_dv01_usd": 653.8914684803312
+}
