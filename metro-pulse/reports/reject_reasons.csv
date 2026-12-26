@@ -1,0 +1,13 @@
+month,reason,rows
+2024-01,distance_out_of_range,1907
+2024-01,duration_out_of_range,1834
+2024-01,pickup_outside_partition,2
+2024-01,total_out_of_range,58
+2024-02,distance_out_of_range,1891
+2024-02,duration_out_of_range,1710
+2024-02,pickup_outside_partition,6
+2024-02,total_out_of_range,60
+2024-03,distance_out_of_range,1958
+2024-03,duration_out_of_range,1825
+2024-03,pickup_outside_partition,10
+2024-03,total_out_of_range,78
