@@ -1,0 +1,38 @@
+{
+  "records": 1567,
+  "sensor_columns": 590,
+  "data_missing_cells": 41951,
+  "missing_pct": 4.538,
+  "fail_count": 104,
+  "fail_pct": 6.637,
+  "train": {
+    "rows": 940,
+    "fails": 76,
+    "end": "2008-09-20 05:34:00"
+  },
+  "validation": {
+    "rows": 313,
+    "fails": 11,
+    "end": "2008-10-02 19:25:00",
+    "best_average_precision": 0.05678687158247994
+  },
+  "test": {
+    "rows": 314,
+    "fails": 17,
+    "start": "2008-10-02 20:54:00",
+    "end": "2008-10-17 06:07:00",
+    "average_precision": 0.2339043003154124,
+    "baseline_average_precision": 0.054140127388535034,
+    "roc_auc": 0.6813230342642107,
+    "flagged": 32,
+    "caught": 5,
+    "precision": 0.15625,
+    "recall": 0.29411764705882354,
+    "random_expected_caught": 1.732484076433121
+  },
+  "selected_k": 10,
+  "selected_C": 0.1,
+  "retained_sensors": 566,
+  "split_method": "60/20/20 timestamp ordering; thresholds/model selected on validation only; final training train+validation, fixed feature screening from initial train; test untouched until final scoring",
+  "source": "McCann & Johnston (2008), SECOM, UCI Machine Learning Repository, DOI 10.24432/C54305; CC BY 4.0"
+}
