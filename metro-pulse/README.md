@@ -1,0 +1,58 @@
+# MetroPulse | NYC mobility operations warehouse
+**Research milestone v0.1 – completed-trip analytics, data engineering and BI.**
+
+MetroPulse answers a realistic operating question: **When and where are reported Green Taxi trips concentrated, and what evidence makes those metrics trustworthy?** It builds a reproducible local data warehouse from publicly released trip records instead of a manually assembled spreadsheet. It is an engineering portfolio case study, not a commissioned client system or a citywide demand forecast.
+
+## Current verified release slice
+- Official NYC Taxi & Limousine Commission, January–March 2024 Green Taxi Parquet partitions and zone lookup dimension.
+- Three source partitions, **167,585 reported source rows**, **156,246 accepted records**, **11,339 quarantined records** under the stated analytic contract.
+- **93.23% acceptance overall**, $3,512,639.01 reported total charges across accepted rows (not profit, fare revenue, or driver earnings).
+- Exact count and integer-cent reconciliation across warehouse facts, daily, zone/hour and borough-flow marts; foreign keys checked.
+- Same-hash partitions skip ingestion. A changed source requires explicit replacement; per-partition transactions prevent deleting a good partition on failure.
+- Interactive offline HTML dashboard with month selector, daily trend, weekday-hour heatmap, origin–destination flows, zone ranking and quality ledger.
+- Automated fixtures validate contract drift, failure precedence, duplicate reruns, failed replacement preservation, independent partition isolation, dimensions, monetary accuracy, SQL and report generation.
+
+## Architecture
+```
+TLC monthly trip parquet     zone CSV
+         |                    |
+         | SHA-256 + source   | hash-pinned lookup
+         v                    v
+ Arrow column contract -- typed local timestamp checks
+         |     quarantine + first failure
+         v
+ SQLite partition ledger + fact_trip + dim_zone + rejected_trip
+         |
+    count/cent/FK gates
+         |
+ SQL views: daily, zone-hour, OD, data quality
+         |
+ CSV marts + source manifest + offline HTML report
+```
+
+## Reproduce
+
+Python 3.11+; pandas, numpy, PyArrow; SQLite built in. No cloud subscription, database server or API key.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate     # PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt  # exact tested versions: requirements-tested.txt
+python -m metropulse run                       # downloads the official frozen Q1 files
+python -m metropulse run --offline             # repeat using cached records, should be unchanged
+python -m metropulse audit
+python -m unittest discover -s tests -v
+node tests/check_dashboard.js                  # optional actual Q1 report JS smoke test
+```
+
+After running the pipeline, open `reports/dashboard.html` directly in a modern browser; no server or external assets required. CSV marts can be loaded into Excel, Tableau or Power BI. The repository includes compact Q1 2024 aggregate tables and the source manifest; the full dashboard/zone-hour mart are regenerated locally by the pipeline.
+
+For one new month, e.g. `python -m metropulse run --months 2024-04`. Earlier partitions remain and reports reflect all loaded partitions. `--refresh` fetches again; a changed partition needs explicit `--replace`. The dimension hash is pinned and changed dimensions require a fresh reviewed DB. Avoid reusing the same warehouse for contract changes without reviewing replacements.
+
+## Source and caveats
+Official [TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page); [Green Taxi data dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_green.pdf); [trip-record guide](https://www.nyc.gov/assets/tlc/downloads/pdf/trip_record_user_guide.pdf). Exact download URLs and byte hashes are recorded in `reports/manifest.csv`. The source records are vendor-reported and TLC explicitly cannot guarantee their accuracy or completeness. Data is downloaded directly from the official URLs; raw caches/SQLite binaries are local and excluded from source control. The dashboard contains aggregate data only.
+
+Green taxis are a subset of the transport market. Completed recorded trips are not latent/unmet demand or unique riders. No causal claims, fleet-sizing recommendation, revenue forecast or fabricated business impact. See [data contract and assumptions](docs/contract.md) for exclusions and [roadmap](docs/roadmap.md) for genuinely unfinished stages.
+
+## Verification status
+Tested with Python 3.12.16, SQLite 3.55.0, pandas 2.2.3, NumPy 2.3.5 and PyArrow 25.0.1. Eleven Python tests passed; all three real-data reruns returned unchanged; aggregate report JavaScript passed the all-month/February filter smoke test with 168 heatmap cells. A full browser/mobile visual audit was not possible because the local Chromium wrapper was installed without its executable, and the Playwright browser was not available. No CI service or production deployment was tested.
