@@ -1,0 +1,5 @@
+data/raw/
+warehouse/
+__pycache__/
+*.pyc
+.venv/
