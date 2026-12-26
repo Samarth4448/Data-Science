@@ -15,6 +15,8 @@ This repository brings together introductory Python practice and reproducible an
 
 | [RateLab — Treasury curve research & risk](RateLab_Treasury_Curve_Risk/) | Python, pandas, scikit-learn, SQLite, HTML | 4,504 real daily observations; 95 purged walk-forward folds; benchmark comparison, PCA, DV01, scenario stress and VaR; nine tests |
 
+| [Semiconductor yield-risk analytics](semiconductor-yield-risk/) | Python, scikit-learn, SciPy, Matplotlib | Public UCI SECOM; chronological holdout, review capacity sensitivity, uncertainty audit, reproducible code and five invariant checks |
+
 Each project's README explains the business question, method, results, limitations and reproduction steps. Existing introductory notebook files remain available at the root.
 
 ## Next steps
