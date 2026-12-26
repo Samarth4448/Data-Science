@@ -1,0 +1,8 @@
+{
+  "raw_rows": 167585,
+  "accepted_rows": 156246,
+  "rejected_rows": 11339,
+  "partitions": 3,
+  "total_cents": 351263901,
+  "gate": "PASS"
+}
