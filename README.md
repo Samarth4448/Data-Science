@@ -14,6 +14,7 @@ This repository brings together introductory Python practice and reproducible an
 | [Data quality & reconciliation](data-quality-reconciliation/) | Python, SQLite, SQL | 10,000 synthetic source orders, 25 affected keys, exception report and release gate |
 | [RateLab — Treasury curve research & risk](RateLab_Treasury_Curve_Risk/) | Python, pandas, scikit-learn, SQLite, HTML | 4,504 real daily observations; 95 purged walk-forward folds; benchmark comparison, PCA, DV01, scenario stress and VaR; 15 tests |
 | [Semiconductor yield-risk analytics](semiconductor-yield-risk/) | Python, scikit-learn, SciPy, Matplotlib | Public UCI SECOM; chronological holdout, review capacity sensitivity, uncertainty audit, reproducible code and five invariant checks |
+| [MetroPulse — NYC mobility operations warehouse](metro-pulse/) | Python, PyArrow, SQLite, SQL, HTML | 167,585 official source rows; 11,339 quarantined; auditable ETL, marts, dashboard generation and 11 automated tests |
 
 Each project's README explains the business question, method, results, limitations and reproduction steps. Existing introductory notebook files remain available at the root.
 
