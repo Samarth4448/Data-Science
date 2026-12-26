@@ -1,0 +1,4 @@
+month,sha256,source_url,source_bytes,raw_rows,accepted_rows,reject_rows,processed_at_utc,contract_version
+2024-01,1512a953bed564ac68dcb622827424dfb4f68ad93c2a4572e50ef6ab0b09c1ad,https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2024-01.parquet,1362284,56551,52750,3801,2026-12-26T05:32:06.407689+00:00,green-v1
+2024-02,cb7eb405ee7e795c9fd6b8ad1b291f46f4e0a1cd60a57067b0aaca2420e8bc5d,https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2024-02.parquet,1283805,53577,49910,3667,2026-12-26T05:32:26.082255+00:00,green-v1
+2024-03,43dedd66dd556acfc38da679a174b6adc32e01dd6dccad14bdfdf1521a14abed,https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2024-03.parquet,1372372,57457,53586,3871,2026-12-26T05:32:40.632179+00:00,green-v1
