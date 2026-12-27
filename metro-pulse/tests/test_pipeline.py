@@ -1,4 +1,5 @@
 import json,sqlite3,tempfile,unittest
+from unittest.mock import patch
 from pathlib import Path
 import pandas as pd
 import pyarrow as pa
@@ -77,5 +78,48 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(json.loads((out/'summary.json').read_text())['accepted_rows'],10)
         doc=(out/'dashboard.html').read_text()
         self.assertIn('MetroPulse',doc);self.assertNotIn('/*__DATA__*/',doc);self.assertNotIn('2024-01-15 08:00:00',doc)
+    def test_multi_batch_offsets_and_rejects(self):
+        f=fixture(13);f.loc[[1,4],'trip_distance']=-1.
+        self.write(f)
+        with patch('metropulse.pipeline.classify', wraps=classify) as classified:
+            ingest(self.db,self.source,'2024-01',batch_size=3)
+            self.assertEqual([len(c.args[0]) for c in classified.call_args_list],[3,3,3,3,1])
+            self.assertEqual([c.args[3] for c in classified.call_args_list],[0,3,6,9,12])
+        self.assertEqual(self.db.execute('SELECT row_id FROM rejected_trip ORDER BY row_id').fetchall(),[(1,),(4,)])
+        self.assertEqual(audit(self.db)['accepted_rows'],11)
+        self.assertEqual(self.db.execute("SELECT name FROM sqlite_temp_master WHERE name LIKE 'stage_%'").fetchall(),[])
+    def test_replacement_rolls_back_on_final_insert_failure(self):
+        self.write(fixture(8));ingest(self.db,self.source,'2024-01',batch_size=2)
+        old=self.db.execute('SELECT * FROM source_partition').fetchall()
+        facts=self.db.execute('SELECT * FROM fact_trip ORDER BY row_id').fetchall()
+        self.db.execute("CREATE TRIGGER block_late_insert BEFORE INSERT ON fact_trip WHEN NEW.row_id=5 BEGIN SELECT RAISE(ABORT,'injected final write failure'); END")
+        self.write(fixture(12))
+        with self.assertRaisesRegex(sqlite3.IntegrityError,'injected final write failure'):
+            ingest(self.db,self.source,'2024-01',replace=True,batch_size=3)
+        self.assertEqual(self.db.execute('SELECT * FROM source_partition').fetchall(),old)
+        self.assertEqual(self.db.execute('SELECT * FROM fact_trip ORDER BY row_id').fetchall(),facts)
+        self.assertEqual(self.db.execute("SELECT name FROM sqlite_temp_master WHERE name LIKE 'stage_%'").fetchall(),[])
+        self.assertEqual(audit(self.db)['accepted_rows'],8)
+        self.db.execute('DROP TRIGGER block_late_insert')
+        self.assertEqual(ingest(self.db,self.source,'2024-01',replace=True,batch_size=3),'replaced')
+        self.assertEqual(audit(self.db)['accepted_rows'],12)
+    def test_failed_middle_batch_leaves_no_stage_or_partition_change(self):
+        self.write(fixture(8));ingest(self.db,self.source,'2024-01',batch_size=2)
+        old=self.db.execute('SELECT * FROM source_partition').fetchall()
+        self.write(fixture(12))
+        def fail_middle(df,month,ids,offset):
+            if offset==6:raise RuntimeError('injected classification failure')
+            return classify(df,month,ids,offset)
+        with patch('metropulse.pipeline.classify',side_effect=fail_middle):
+            with self.assertRaisesRegex(RuntimeError,'classification failure'):
+                ingest(self.db,self.source,'2024-01',replace=True,batch_size=3)
+        self.assertEqual(self.db.execute('SELECT * FROM source_partition').fetchall(),old)
+        self.assertEqual(self.db.execute("SELECT name FROM sqlite_temp_master WHERE name LIKE 'stage_%'").fetchall(),[])
+        self.assertEqual(audit(self.db)['accepted_rows'],8)
+    def test_invalid_batch_size(self):
+        self.write(fixture())
+        with self.assertRaisesRegex(ValueError,'Batch size'):ingest(self.db,self.source,'2024-01',batch_size=0)
+    def test_disk_backed_staging_enabled(self):
+        self.assertEqual(self.db.execute('PRAGMA temp_store').fetchone(),(1,))
     def test_month_path_validation(self):
         with self.assertRaises(ValueError):source_url('../secret')
