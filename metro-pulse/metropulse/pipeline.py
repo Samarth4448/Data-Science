@@ -53,6 +53,8 @@ def connect(path:Path)->sqlite3.Connection:
     path.parent.mkdir(parents=True,exist_ok=True)
     db=sqlite3.connect(path,timeout=30,isolation_level=None)
     db.execute('PRAGMA foreign_keys=ON')
+    # Disk-backed temporary staging limits Python memory to one Arrow batch.
+    db.execute('PRAGMA temp_store=FILE')
     db.executescript((ROOT/'sql/schema.sql').read_text())
     return db
 
@@ -113,9 +115,13 @@ def classify(df:pd.DataFrame,month:str,zone_ids:set[int],offset:int=0)->Batch:
                int(df.PULocationID.iloc[i]),int(df.DOLocationID.iloc[i]),int(round(duration.iloc[i])),float(dist.iloc[i]),int(cents.iloc[i])))
     return Batch(month,accepted,rejected,len(df))
 
-def ingest(db:sqlite3.Connection,path:Path,month:str,replace=False,minimum_acceptance=.80)->str:
+def ingest(db:sqlite3.Connection,path:Path,month:str,replace=False,
+           minimum_acceptance=.80,batch_size=20000)->str:
+    """Stage one bounded Arrow batch at a time; publish only after every gate."""
     valid_month(month)
     if not 0<=minimum_acceptance<=1:raise ValueError('Acceptance threshold must be in [0,1]')
+    if not isinstance(batch_size,int) or not 1<=batch_size<=200000:
+        raise ValueError('Batch size must be an integer in [1,200000]')
     sha=hash_file(path)
     old=db.execute('SELECT sha256,contract_version FROM source_partition WHERE month=?',(month,)).fetchone()
     if old==(sha,CONTRACT):return 'unchanged'
@@ -123,28 +129,50 @@ def ingest(db:sqlite3.Connection,path:Path,month:str,replace=False,minimum_accep
     file=pq.ParquetFile(path);validate_schema(file)
     ids={row[0] for row in db.execute('SELECT zone_id FROM dim_zone')}
     if not ids:raise ValueError('Load zone dimension first')
-    accepted=[];rejected=[];offset=0
-    for raw in file.iter_batches(batch_size=20000,columns=COLUMNS):
-        batch=classify(raw.to_pandas(),month,ids,offset)
-        accepted.extend(batch.accepted);rejected.extend(batch.rejected);offset+=batch.raw_rows
-    if sha!=hash_file(path):raise ValueError('Source changed while reading')
-    if offset!=file.metadata.num_rows or offset!=len(accepted)+len(rejected) or offset==0:raise ValueError('Row reconciliation failed')
-    if len(accepted)/offset<minimum_acceptance:raise ValueError(f'{month}: acceptance gate failed: {len(accepted)}/{offset}')
-    db.execute('BEGIN IMMEDIATE')
+    # Temporary tables live on the connection, not the authoritative warehouse.
+    # The stage transaction writes only TEMP tables; the final transaction alone
+    # obtains the main database's write lock. Cleanup runs on every exit.
+    db.execute('CREATE TEMP TABLE stage_accept (month TEXT NOT NULL,row_id INTEGER PRIMARY KEY,pickup_at TEXT,dropoff_at TEXT,pu_zone INTEGER,do_zone INTEGER,duration_sec INTEGER,distance_mi REAL,total_cents INTEGER)')
     try:
-        # Recheck manifest under write lock, then replace only this partition.
-        if db.execute('SELECT sha256,contract_version FROM source_partition WHERE month=?',(month,)).fetchone()!=old:
-            raise ValueError('Concurrent partition change; rerun')
-        db.execute('DELETE FROM source_partition WHERE month=?',(month,))
-        db.execute('INSERT INTO source_partition VALUES(?,?,?,?,?,?,?,?,?)',(month,sha,source_url(month),path.stat().st_size,offset,len(accepted),len(rejected),datetime.now(timezone.utc).isoformat(),CONTRACT))
-        db.executemany('INSERT INTO fact_trip VALUES(?,?,?,?,?,?,?,?,?)',accepted)
-        db.executemany('INSERT INTO rejected_trip VALUES(?,?,?)',rejected)
-        counts=[db.execute(f'SELECT count(*) FROM {t} WHERE month=?',(month,)).fetchone()[0] for t in ('fact_trip','rejected_trip')]
-        if counts!=[len(accepted),len(rejected)]:raise ValueError('Persisted partition counts mismatch')
-        db.execute('COMMIT')
-    except BaseException:
-        db.execute('ROLLBACK');raise
-    return 'replaced' if old else 'loaded'
+        db.execute('CREATE TEMP TABLE stage_reject (month TEXT NOT NULL,row_id INTEGER PRIMARY KEY,reason TEXT)')
+        offset=ok_n=bad_n=0
+        db.execute('BEGIN')
+        try:
+            for raw in file.iter_batches(batch_size=batch_size,columns=COLUMNS):
+                batch=classify(raw.to_pandas(),month,ids,offset)
+                db.executemany('INSERT INTO stage_accept VALUES(?,?,?,?,?,?,?,?,?)',batch.accepted)
+                db.executemany('INSERT INTO stage_reject VALUES(?,?,?)',batch.rejected)
+                offset+=batch.raw_rows;ok_n+=len(batch.accepted);bad_n+=len(batch.rejected)
+            if sha!=hash_file(path):raise ValueError('Source changed while reading')
+            if offset!=file.metadata.num_rows or offset!=ok_n+bad_n or offset==0:raise ValueError('Row reconciliation failed')
+            staged=[db.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in ('stage_accept','stage_reject')]
+            if staged!=[ok_n,bad_n]:raise ValueError('Staged row counts mismatch')
+            if db.execute('SELECT 1 FROM stage_accept a JOIN stage_reject r USING(row_id) LIMIT 1').fetchone():
+                raise ValueError('Staged fact/reject overlap')
+            if db.execute('SELECT 1 FROM (SELECT row_id FROM stage_accept UNION ALL SELECT row_id FROM stage_reject) WHERE row_id<0 OR row_id>=? LIMIT 1',(offset,)).fetchone():
+                raise ValueError('Staged row identity out of range')
+            if ok_n/offset<minimum_acceptance:raise ValueError(f'{month}: acceptance gate failed: {ok_n}/{offset}')
+            db.execute('COMMIT')
+        except BaseException:
+            db.execute('ROLLBACK');raise
+        # Recheck manifest under write lock; failed inserts restore prior partition.
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            if db.execute('SELECT sha256,contract_version FROM source_partition WHERE month=?',(month,)).fetchone()!=old:
+                raise ValueError('Concurrent partition change; rerun')
+            db.execute('DELETE FROM source_partition WHERE month=?',(month,))
+            db.execute('INSERT INTO source_partition VALUES(?,?,?,?,?,?,?,?,?)',(month,sha,source_url(month),path.stat().st_size,offset,ok_n,bad_n,datetime.now(timezone.utc).isoformat(),CONTRACT))
+            db.execute('INSERT INTO fact_trip SELECT * FROM stage_accept')
+            db.execute('INSERT INTO rejected_trip SELECT * FROM stage_reject')
+            counts=[db.execute(f'SELECT count(*) FROM {t} WHERE month=?',(month,)).fetchone()[0] for t in ('fact_trip','rejected_trip')]
+            if counts!=[ok_n,bad_n]:raise ValueError('Persisted partition counts mismatch')
+            db.execute('COMMIT')
+        except BaseException:
+            db.execute('ROLLBACK');raise
+        return 'replaced' if old else 'loaded'
+    finally:
+        db.execute('DROP TABLE IF EXISTS temp.stage_reject')
+        db.execute('DROP TABLE IF EXISTS temp.stage_accept')
 
 def audit(db:sqlite3.Connection)->dict:
     counts=db.execute('SELECT coalesce(sum(raw_rows),0),coalesce(sum(accepted_rows),0),coalesce(sum(reject_rows),0),count(*) FROM source_partition').fetchone()
