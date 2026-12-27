@@ -13,6 +13,7 @@ def main():
     p.add_argument('--offline',action='store_true')
     p.add_argument('--refresh',action='store_true')
     p.add_argument('--replace',action='store_true')
+    p.add_argument('--batch-size',type=int,default=20000,help='Arrow rows per staging batch (1 to 200000)')
     a=p.parse_args()
     if a.command=='run':
         zone=a.raw/'taxi_zone_lookup.csv'
@@ -22,7 +23,7 @@ def main():
             for month in a.months:
                 url=source_url(month);f=a.raw/Path(url).name
                 if not a.offline:fetch(url,f,a.refresh)
-                print(month,ingest(db,f,month,a.replace))
+                print(month,ingest(db,f,month,a.replace,batch_size=a.batch_size))
             result=audit(db);render(db,a.out,result)
     else:
         if not a.db.exists():p.error('Warehouse does not exist')
