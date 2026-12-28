@@ -1,5 +1,5 @@
 # 16-week flagship engineering roadmap
-This is a future plan, not elapsed time or evidence of completion. v0.1 is the verified first vertical slice. v0.2 completes the batch-staging and failure-recovery sub-milestone; immutable cache, dimension versioning and migrations remain unfinished. Each milestone has a measurable gate.
+This is a future plan, not elapsed time or evidence of completion. v0.1 is the verified first vertical slice. v0.2 completes the batch-staging and failure-recovery sub-milestone; v0.3 implements local immutable-by-design source version retention, manifest-pinned reads and an explicit replay drill. Dimension version migration, compatibility, external storage and larger-scale tests remain unfinished. Each milestone has a measurable gate.
 
 | Weeks | Work | Acceptance gate |
 |---|---|---|
@@ -12,4 +12,4 @@ This is a future plan, not elapsed time or evidence of completion. v0.1 is the v
 | 13–14 | Reproducible CI, pipeline scheduler in local/container setup, retry and alerting, structured logs; load and fault tests | rebuild from scratch with pinned dependencies, reproducible hashes, recover from corrupted source without good-partition loss |
 | 15–16 | Interview-ready case study, architecture decision records, limitation review, handoff and measured improvements | reproducible release tag, tests/benchmark evidence, demo, user's own walkthrough and comprehension check |
 
-No commercial impact, infrastructure deployment, live forecasting, production SLAs, public release or specific completion dates are claimed at v0.2.
+No commercial impact, infrastructure deployment, live forecasting, production SLAs, public release or specific completion dates are claimed at v0.3.
