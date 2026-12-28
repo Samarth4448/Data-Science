@@ -1,0 +1,38 @@
+{
+  "data": "synthetic isolated replay drill",
+  "original": {
+    "hash": "0e206ed30e41f144701172e9d6a1aca3afb47abd679b7e4efaa7f60fab0cc376",
+    "raw": 10,
+    "accepted": 10,
+    "rejected": 0,
+    "total_cents": 22340
+  },
+  "revised": {
+    "hash": "d1f4b5ec13e85e578a28f2260e537b01b2e3827a7f7342ba2b432b6ef49b6269",
+    "raw": 12,
+    "accepted": 12,
+    "rejected": 0,
+    "total_cents": 26808
+  },
+  "failed_candidate_hash": "23c059df76fb7f7d0f353d59520fe783200bf33865f5b05d952e7029768fd0fc",
+  "failed_candidate_rows": 13,
+  "state_after_failed_replacement": {
+    "hash": "d1f4b5ec13e85e578a28f2260e537b01b2e3827a7f7342ba2b432b6ef49b6269",
+    "raw": 12,
+    "accepted": 12,
+    "rejected": 0,
+    "total_cents": 26808
+  },
+  "restored": {
+    "hash": "0e206ed30e41f144701172e9d6a1aca3afb47abd679b7e4efaa7f60fab0cc376",
+    "raw": 10,
+    "accepted": 10,
+    "rejected": 0,
+    "total_cents": 22340
+  },
+  "retained_versions": 3,
+  "unreviewed_change_rejected": true,
+  "bad_replacement_rejected": true,
+  "exact_manifest_and_totals_restored": true,
+  "final_rerun_idempotent": true
+}
