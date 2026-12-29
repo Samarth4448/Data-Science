@@ -1,4 +1,7 @@
 {
+  "schema_evidence_missing": 0,
+  "partition_integrity_missing": 0,
+  "dimension_integrity_missing": 0,
   "raw_rows": 167585,
   "accepted_rows": 156246,
   "rejected_rows": 11339,

@@ -1,0 +1,39 @@
+{
+  "same": true,
+  "baseline": {
+    "fact_trip": {
+      "rows": 156246,
+      "sha256": "e611965fe43d6792b884275758a9cf90d6274110727de294a35ebf39cc22b2ec"
+    },
+    "rejected_trip": {
+      "rows": 11339,
+      "sha256": "5a0a982083ad1e15b5aa6c508bff6faa6873211af17e434437f99df6d7a0a44c"
+    },
+    "partition_manifest": {
+      "rows": 3,
+      "sha256": "92edfa7b76428b5be5911da0023219c8aa9de1f1b5b55a46ad3efac2952a7289"
+    },
+    "zone_dimension": {
+      "rows": 265,
+      "sha256": "298238abe7558faf9047bc335254d620d998d6330a71b29f91597875fe416098"
+    }
+  },
+  "candidate": {
+    "fact_trip": {
+      "rows": 156246,
+      "sha256": "e611965fe43d6792b884275758a9cf90d6274110727de294a35ebf39cc22b2ec"
+    },
+    "rejected_trip": {
+      "rows": 11339,
+      "sha256": "5a0a982083ad1e15b5aa6c508bff6faa6873211af17e434437f99df6d7a0a44c"
+    },
+    "partition_manifest": {
+      "rows": 3,
+      "sha256": "92edfa7b76428b5be5911da0023219c8aa9de1f1b5b55a46ad3efac2952a7289"
+    },
+    "zone_dimension": {
+      "rows": 265,
+      "sha256": "298238abe7558faf9047bc335254d620d998d6330a71b29f91597875fe416098"
+    }
+  }
+}

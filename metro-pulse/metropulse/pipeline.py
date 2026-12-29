@@ -3,17 +3,18 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import urlopen, Request
-import hashlib, json, re, sqlite3, tempfile
+import csv, hashlib, json, re, sqlite3, tempfile
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
-import pyarrow as pa
+from .schema_contract import COLUMNS, schema_evidence, compare_schemas
+from .migrations import migrate
+from .integrity import digest_rows, partition_digests
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE='https://d37ci6vzurychx.cloudfront.net'
 ZONE_URL=BASE+'/misc/taxi_zone_lookup.csv'
 CONTRACT='green-v1'
-COLUMNS=['lpep_pickup_datetime','lpep_dropoff_datetime','PULocationID','DOLocationID','trip_distance','total_amount']
 MONTH_RE=re.compile(r'^[0-9]{4}-(0[1-9]|1[0-2])$')
 @dataclass(frozen=True)
 class Batch:
@@ -23,7 +24,7 @@ class Batch:
     raw_rows:int
 
 def valid_month(month:str)->str:
-    if not MONTH_RE.fullmatch(month):raise ValueError('Month must be YYYY-MM')
+    if not MONTH_RE.fullmatch(month) or month.startswith('0000'):raise ValueError('Month must be YYYY-MM with a valid year')
     return month
 
 def source_url(month:str)->str:
@@ -55,39 +56,56 @@ def connect(path:Path)->sqlite3.Connection:
     db.execute('PRAGMA foreign_keys=ON')
     # Disk-backed temporary staging limits Python memory to one Arrow batch.
     db.execute('PRAGMA temp_store=FILE')
-    db.executescript((ROOT/'sql/schema.sql').read_text())
-    return db
+    try:
+        migrate(db)
+        return db
+    except BaseException:
+        db.close()
+        raise
 
 def load_zones(db:sqlite3.Connection,path:Path):
     sha=hash_file(path)
-    old=db.execute("SELECT sha256 FROM dimension_manifest WHERE name='taxi_zones'").fetchone()
-    if old:
-        if old[0]!=sha:raise ValueError('Zone lookup changed; rebuild warehouse with a separately reviewed dimension version')
-        return
+    with path.open(encoding='utf-8-sig',newline='') as handle:
+        header=next(csv.reader(handle),[])
+    if len(header)!=len(set(header)):raise ValueError('Duplicate zone columns')
     df=pd.read_csv(path).fillna('Unknown')
     required=['LocationID','Borough','Zone','service_zone']
     if not set(required)<=set(df):raise ValueError('Zone schema mismatch')
     ids=pd.to_numeric(df.LocationID,errors='raise')
-    if ids.duplicated().any() or (ids<=0).any() or (ids%1!=0).any():raise ValueError('Invalid zone dimension key')
+    if df.empty or ids.duplicated().any() or (~np.isfinite(ids)).any() or (ids<=0).any() or (ids%1!=0).any():
+        raise ValueError('Invalid or empty zone dimension key')
+    expected=sorted((int(r.LocationID),str(r.Borough),str(r.Zone),str(r.service_zone)) for r in df.itertuples())
+    digest=digest_rows(expected)[1]
     db.execute('BEGIN IMMEDIATE')
     try:
-        db.executemany('INSERT INTO dim_zone VALUES(?,?,?,?)',[(int(r.LocationID),str(r.Borough),str(r.Zone),str(r.service_zone)) for r in df.itertuples()])
-        db.execute("INSERT INTO dimension_manifest VALUES('taxi_zones',?)",(sha,))
+        if hash_file(path)!=sha:raise ValueError('Zone source changed while reading')
+        old=db.execute("SELECT sha256 FROM dimension_manifest WHERE name='taxi_zones'").fetchone()
+        if old:
+            if old[0]!=sha:raise ValueError('Zone lookup changed; rebuild warehouse with a separately reviewed dimension version')
+            if digest_rows(db.execute('SELECT * FROM dim_zone ORDER BY zone_id'))!=(len(expected),digest):
+                raise ValueError('Zone dimension content mismatch')
+        else:
+            if db.execute('SELECT 1 FROM dim_zone LIMIT 1').fetchone():raise ValueError('Unmanifested zone dimension')
+            db.executemany('INSERT INTO dim_zone VALUES(?,?,?,?)',expected)
+            db.execute("INSERT INTO dimension_manifest VALUES('taxi_zones',?)",(sha,))
+        if digest_rows(db.execute('SELECT * FROM dim_zone ORDER BY zone_id'))!=(len(expected),digest):raise ValueError('Zone dimension content mismatch')
+        stored=db.execute("SELECT source_sha,rows_sha FROM dimension_integrity WHERE name='taxi_zones'").fetchone()
+        if not stored:db.execute("INSERT INTO dimension_integrity VALUES('taxi_zones',?,?)",(sha,digest))
+        elif stored!=(sha,digest):raise ValueError('Zone evidence mismatch')
         db.execute('COMMIT')
     except BaseException:
         db.execute('ROLLBACK');raise
 
 def validate_schema(file:pq.ParquetFile):
-    schema=file.schema_arrow
-    missing=set(COLUMNS)-set(schema.names)
-    if missing:raise ValueError(f'Schema missing required columns: {sorted(missing)}')
-    for c in COLUMNS[:2]:
-        typ=schema.field(c).type
-        if not pa.types.is_timestamp(typ) or typ.tz is not None:raise ValueError(f'Expected NYC local naive timestamp: {c}')
-    for c in COLUMNS[2:]:
-        typ=schema.field(c).type
-        if not (pa.types.is_integer(typ) or pa.types.is_floating(typ) or pa.types.is_decimal(typ)):
-            raise ValueError(f'Expected numeric field: {c}')
+    evidence=schema_evidence(file.schema_arrow)
+    if not evidence['compatible']:
+        raise ValueError('; '.join(evidence['errors']))
+    return evidence
+
+
+def store_schema(db, month, sha, evidence):
+    db.execute('INSERT INTO partition_schema VALUES(?,?,?,?)',
+               (month,sha,evidence['fingerprint'],json.dumps(evidence,sort_keys=True)))
 
 def classify(df:pd.DataFrame,month:str,zone_ids:set[int],offset:int=0)->Batch:
     valid_month(month)
@@ -116,17 +134,50 @@ def classify(df:pd.DataFrame,month:str,zone_ids:set[int],offset:int=0)->Batch:
     return Batch(month,accepted,rejected,len(df))
 
 def ingest(db:sqlite3.Connection,path:Path,month:str,replace=False,
-           minimum_acceptance=.80,batch_size=20000)->str:
+           minimum_acceptance=.80,batch_size=20000,allow_schema_review=False)->str:
     """Stage one bounded Arrow batch at a time; publish only after every gate."""
     valid_month(month)
     if not 0<=minimum_acceptance<=1:raise ValueError('Acceptance threshold must be in [0,1]')
-    if not isinstance(batch_size,int) or not 1<=batch_size<=200000:
+    if type(batch_size) is not int or not 1<=batch_size<=200000:
         raise ValueError('Batch size must be an integer in [1,200000]')
     sha=hash_file(path)
+    source_bytes=path.stat().st_size
     old=db.execute('SELECT sha256,contract_version FROM source_partition WHERE month=?',(month,)).fetchone()
-    if old==(sha,CONTRACT):return 'unchanged'
-    if old and not replace:raise ValueError(f'{month}: source or contract changed; require --replace after review')
-    file=pq.ParquetFile(path);validate_schema(file)
+    same=old==(sha,CONTRACT)
+    if old and not same and not replace:raise ValueError(f'{month}: source or contract changed; require --replace after review')
+    file=pq.ParquetFile(path);evidence=validate_schema(file)
+    if old and not same:
+        prior=db.execute('SELECT source_sha,evidence_json FROM partition_schema WHERE month=?',(month,)).fetchone()
+        if not prior or prior[0]!=old[0]:raise ValueError('Backfill the committed source schema before replacing this legacy partition')
+        drift=compare_schemas(json.loads(prior[1]),evidence)
+        if drift['status']=='BLOCK':raise ValueError('Incompatible schema replacement')
+        if drift['status']=='REVIEW' and not allow_schema_review:
+            raise ValueError('Required schema drift; explicit --allow-schema-review needed after review')
+    # A previously sealed partition can be checked without classifying it again.
+    # Older unsealed partitions must replay the original source before sealing.
+    if same:
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            if db.execute('SELECT sha256,contract_version FROM source_partition WHERE month=?',(month,)).fetchone()!=old:
+                raise ValueError('Concurrent partition change; rerun')
+            stored=db.execute('SELECT source_sha,fingerprint,evidence_json FROM partition_schema WHERE month=?',(month,)).fetchone()
+            integrity=db.execute('SELECT source_sha,fact_sha,reject_sha FROM partition_integrity WHERE month=?',(month,)).fetchone()
+            if hash_file(path)!=sha:raise ValueError('Source changed while inspecting schema')
+            if stored and (stored[:2]!=(sha,evidence['fingerprint']) or json.loads(stored[2])!=evidence):
+                raise ValueError('Schema evidence mismatch')
+            if integrity:
+                f,r=partition_digests(db,month)
+                if integrity!=(sha,f[1],r[1]):raise ValueError('Partition integrity digest mismatch')
+                counts=db.execute('SELECT raw_rows,accepted_rows,reject_rows,source_bytes FROM source_partition WHERE month=?',(month,)).fetchone()
+                if counts!=(f[0]+r[0],f[0],r[0],source_bytes):raise ValueError('Partition reconciliation gate failed')
+                if f[0]/counts[0]<minimum_acceptance:raise ValueError('Acceptance gate failed for sealed source')
+                if not stored:store_schema(db,month,sha,evidence)
+                db.execute('COMMIT')
+                return 'unchanged'
+            db.execute('COMMIT')
+        except BaseException:
+            db.execute('ROLLBACK');raise
+    dimension_state=digest_rows(db.execute('SELECT * FROM dim_zone ORDER BY zone_id'))
     ids={row[0] for row in db.execute('SELECT zone_id FROM dim_zone')}
     if not ids:raise ValueError('Load zone dimension first')
     # Temporary tables live on the connection, not the authoritative warehouse.
@@ -138,7 +189,7 @@ def ingest(db:sqlite3.Connection,path:Path,month:str,replace=False,
         offset=ok_n=bad_n=0
         db.execute('BEGIN')
         try:
-            for raw in file.iter_batches(batch_size=batch_size,columns=COLUMNS):
+            for raw in file.iter_batches(batch_size=batch_size,columns=list(COLUMNS)):
                 batch=classify(raw.to_pandas(),month,ids,offset)
                 db.executemany('INSERT INTO stage_accept VALUES(?,?,?,?,?,?,?,?,?)',batch.accepted)
                 db.executemany('INSERT INTO stage_reject VALUES(?,?,?)',batch.rejected)
@@ -152,6 +203,7 @@ def ingest(db:sqlite3.Connection,path:Path,month:str,replace=False,
             if db.execute('SELECT 1 FROM (SELECT row_id FROM stage_accept UNION ALL SELECT row_id FROM stage_reject) WHERE row_id<0 OR row_id>=? LIMIT 1',(offset,)).fetchone():
                 raise ValueError('Staged row identity out of range')
             if ok_n/offset<minimum_acceptance:raise ValueError(f'{month}: acceptance gate failed: {ok_n}/{offset}')
+            expected=partition_digests(db,month,staged=True)
             db.execute('COMMIT')
         except BaseException:
             db.execute('ROLLBACK');raise
@@ -160,21 +212,54 @@ def ingest(db:sqlite3.Connection,path:Path,month:str,replace=False,
         try:
             if db.execute('SELECT sha256,contract_version FROM source_partition WHERE month=?',(month,)).fetchone()!=old:
                 raise ValueError('Concurrent partition change; rerun')
-            db.execute('DELETE FROM source_partition WHERE month=?',(month,))
-            db.execute('INSERT INTO source_partition VALUES(?,?,?,?,?,?,?,?,?)',(month,sha,source_url(month),path.stat().st_size,offset,ok_n,bad_n,datetime.now(timezone.utc).isoformat(),CONTRACT))
-            db.execute('INSERT INTO fact_trip SELECT * FROM stage_accept')
-            db.execute('INSERT INTO rejected_trip SELECT * FROM stage_reject')
-            counts=[db.execute(f'SELECT count(*) FROM {t} WHERE month=?',(month,)).fetchone()[0] for t in ('fact_trip','rejected_trip')]
-            if counts!=[ok_n,bad_n]:raise ValueError('Persisted partition counts mismatch')
+            if old and not same and db.execute('SELECT source_sha,evidence_json FROM partition_schema WHERE month=?',(month,)).fetchone()!=prior:
+                raise ValueError('Concurrent schema evidence change; rerun')
+            if hash_file(path)!=sha or path.stat().st_size!=source_bytes:raise ValueError('Source changed before publication')
+            if digest_rows(db.execute('SELECT * FROM dim_zone ORDER BY zone_id'))!=dimension_state:raise ValueError('Zone dimension changed during staging')
+            if same:
+                # Seal legacy data only after independently replaying its pinned bytes.
+                count=db.execute('SELECT raw_rows,accepted_rows,reject_rows,source_bytes FROM source_partition WHERE month=?',(month,)).fetchone()
+                if count!=(offset,ok_n,bad_n,source_bytes) or partition_digests(db,month)!=expected:
+                    raise ValueError('Legacy partition does not match source replay')
+                stored=db.execute('SELECT source_sha,fingerprint,evidence_json FROM partition_schema WHERE month=?',(month,)).fetchone()
+                if not stored:store_schema(db,month,sha,evidence)
+                elif stored[:2]!=(sha,evidence['fingerprint']) or json.loads(stored[2])!=evidence:
+                    raise ValueError('Schema evidence mismatch')
+                old_integrity=db.execute('SELECT source_sha,fact_sha,reject_sha FROM partition_integrity WHERE month=?',(month,)).fetchone()
+                expected_seal=(sha,expected[0][1],expected[1][1])
+                if not old_integrity:
+                    db.execute('INSERT INTO partition_integrity VALUES(?,?,?,?)',(month,*expected_seal))
+                elif old_integrity!=expected_seal:raise ValueError('Partition integrity digest mismatch')
+            else:
+                db.execute('DELETE FROM source_partition WHERE month=?',(month,))
+                db.execute('INSERT INTO source_partition VALUES(?,?,?,?,?,?,?,?,?)',(month,sha,source_url(month),source_bytes,offset,ok_n,bad_n,datetime.now(timezone.utc).isoformat(),CONTRACT))
+                store_schema(db,month,sha,evidence)
+                db.execute('INSERT INTO fact_trip SELECT * FROM stage_accept')
+                db.execute('INSERT INTO rejected_trip SELECT * FROM stage_reject')
+                if partition_digests(db,month)!=expected:
+                    raise ValueError('Persisted partition content mismatch')
+                db.execute('INSERT INTO partition_integrity VALUES(?,?,?,?)',(month,sha,expected[0][1],expected[1][1]))
             db.execute('COMMIT')
         except BaseException:
             db.execute('ROLLBACK');raise
-        return 'replaced' if old else 'loaded'
+        return 'unchanged' if same else 'replaced' if old else 'loaded'
     finally:
         db.execute('DROP TABLE IF EXISTS temp.stage_reject')
         db.execute('DROP TABLE IF EXISTS temp.stage_accept')
 
 def audit(db:sqlite3.Connection)->dict:
+    # All counts, views and seals must describe the same committed snapshot.
+    if db.in_transaction:return _audit(db)
+    db.execute('BEGIN')
+    try:
+        result=_audit(db)
+        db.execute('COMMIT')
+        return result
+    except BaseException:
+        db.execute('ROLLBACK');raise
+
+def _audit(db:sqlite3.Connection)->dict:
+    if db.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise ValueError('SQLite quick_check failed')
     counts=db.execute('SELECT coalesce(sum(raw_rows),0),coalesce(sum(accepted_rows),0),coalesce(sum(reject_rows),0),count(*) FROM source_partition').fetchone()
     facts=db.execute('SELECT count(*),coalesce(sum(total_cents),0) FROM fact_trip').fetchone()
     rejects=db.execute('SELECT count(*) FROM rejected_trip').fetchone()[0]
@@ -192,4 +277,23 @@ def audit(db:sqlite3.Connection)->dict:
     if db.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Foreign key gate failed')
     if db.execute('SELECT count(*) FROM fact_trip f JOIN rejected_trip r ON f.month=r.month AND f.row_id=r.row_id').fetchone()[0]:
         raise ValueError('Fact/reject overlap')
-    return dict(raw_rows=counts[0],accepted_rows=counts[1],rejected_rows=counts[2],partitions=counts[3],total_cents=facts[1],gate='PASS')
+    metadata_missing=db.execute('SELECT count(*) FROM source_partition s LEFT JOIN partition_schema p USING(month) WHERE p.month IS NULL').fetchone()[0]
+    for month,sha,fingerprint,encoded,expected_sha in db.execute('SELECT p.month,p.source_sha,p.fingerprint,p.evidence_json,s.sha256 FROM partition_schema p JOIN source_partition s USING(month)'):
+        e=json.loads(encoded)
+        calculated=hashlib.sha256(json.dumps(e['fields'],separators=(',',':'),sort_keys=True).encode()).hexdigest()
+        if sha!=expected_sha or fingerprint!=e['fingerprint'] or fingerprint!=calculated or e.get('compatible') is not True or e.get('errors')!=[] or e.get('extra_fields')!=sorted({f['name'] for f in e['fields']}-set(COLUMNS)):
+            raise ValueError('Schema evidence reconciliation failed: '+month)
+    integrity_missing=db.execute('SELECT count(*) FROM source_partition s LEFT JOIN partition_integrity p USING(month) WHERE p.month IS NULL').fetchone()[0]
+    for month,source_sha,fact_sha,reject_sha,manifest_sha in db.execute('SELECT p.*,s.sha256 FROM partition_integrity p JOIN source_partition s USING(month)'):
+        actual=partition_digests(db,month)
+        if source_sha!=manifest_sha or (fact_sha,reject_sha)!=(actual[0][1],actual[1][1]):
+            raise ValueError('Partition integrity digest mismatch: '+month)
+    dim_missing=db.execute('SELECT count(*) FROM dimension_manifest m LEFT JOIN dimension_integrity d USING(name) WHERE d.name IS NULL').fetchone()[0]
+    if db.execute("SELECT 1 FROM dim_zone LIMIT 1").fetchone() and not db.execute("SELECT 1 FROM dimension_manifest WHERE name='taxi_zones'").fetchone():
+        raise ValueError('Unmanifested zone dimension')
+    for name,sha,rows_sha,manifest_sha in db.execute('SELECT d.*,m.sha256 FROM dimension_integrity d JOIN dimension_manifest m USING(name)'):
+        if name!='taxi_zones' or sha!=manifest_sha or rows_sha!=digest_rows(db.execute('SELECT * FROM dim_zone ORDER BY zone_id'))[1]:
+            raise ValueError('Dimension integrity digest mismatch')
+    return dict(schema_evidence_missing=metadata_missing,partition_integrity_missing=integrity_missing,dimension_integrity_missing=dim_missing,
+                raw_rows=counts[0],accepted_rows=counts[1],rejected_rows=counts[2],partitions=counts[3],total_cents=facts[1],
+                gate='INCOMPLETE' if metadata_missing or integrity_missing or dim_missing or counts[3]==0 else 'PASS')

@@ -1,5 +1,5 @@
 # MetroPulse | NYC mobility operations warehouse
-**Research milestone v0.3 – replayable source versions, batch-staged completed-trip analytics and BI.**
+**Research milestone v0.4.1 – replayable source versions, batch-staged completed-trip analytics and BI.**
 
 MetroPulse answers a realistic operating question: **When and where are reported Green Taxi trips concentrated, and what evidence makes those metrics trustworthy?** It builds a reproducible local data warehouse from publicly released trip records instead of a manually assembled spreadsheet. It is an engineering portfolio case study, not a commissioned client system or a citywide demand forecast.
 
@@ -10,7 +10,8 @@ MetroPulse answers a realistic operating question: **When and where are reported
 - Exact count and integer-cent reconciliation across warehouse facts, daily, zone/hour and borough-flow marts; foreign keys checked.
 - v0.2 stages one Arrow batch at a time into disk-backed SQLite TEMP tables; a final atomic publish protects existing months. Fault-injection tests verify rollback after both mid-batch and final insert failure.
 - v0.3 archives source bytes by SHA-256 before ingestion, retaining older versions and using the warehouse manifest to select the committed source.
-- Same-hash partitions skip ingestion. A changed source requires explicit replacement; per-partition transactions prevent deleting a good partition on failure.
+- v0.4.1 adds source-schema evidence, explicit review of required-field drift, transactional migration, and ordered fact/reject/dimension digests. Legacy seals require verified source replay. See [schema migration](docs/schema_migration.md) and [quality review](docs/review_findings.md).
+- Same-hash sealed partitions skip ingestion after validating logical integrity; unsealed legacy partitions replay before being sealed. A changed source requires explicit replacement; per-partition transactions prevent deleting a good partition on failure.
 - Interactive offline HTML dashboard with month selector, daily trend, weekday-hour heatmap, origin–destination flows, zone ranking and quality ledger.
 - Automated fixtures validate contract drift, failure precedence, duplicate reruns, failed replacement preservation, independent partition isolation, dimensions, monetary accuracy, SQL and report generation.
 
@@ -48,6 +49,7 @@ python -m metropulse run                       # downloads the official frozen Q
 python -m metropulse run --offline             # repeat using cached records, should be unchanged
 python -m metropulse run --offline --batch-size 5000  # tune on fresh partitions
 python -m metropulse audit
+python -m metropulse schema-check --baseline data/raw/green_tripdata_2024-01.parquet --candidate data/raw/green_tripdata_2024-03.parquet
 python -m unittest discover -s tests -v
 node tests/check_dashboard.js                  # optional actual Q1 report JS smoke test
 ```
@@ -62,7 +64,7 @@ Official [TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-reco
 Green taxis are a subset of the transport market. Completed recorded trips are not latent/unmet demand or unique riders. No causal claims, fleet-sizing recommendation, revenue forecast or fabricated business impact. See [data contract and assumptions](docs/contract.md) for exclusions and [roadmap](docs/roadmap.md) for genuinely unfinished stages.
 
 ## Verification status
-Tested with Python 3.12.16, SQLite 3.55.0, pandas 2.2.3, NumPy 2.3.5 and PyArrow 25.0.1. Twenty-four Python tests passed (including eight new archive tests and five staging/fault tests); all three real-data reruns returned unchanged; aggregate report JavaScript passed the all-month/February filter smoke test with 168 heatmap cells. A full browser/mobile visual audit was not possible because the local Chromium wrapper was installed without its executable, and the Playwright browser was not available. No CI service or production deployment was tested.
+Tested with Python 3.12.16, SQLite 3.55.0, pandas 2.2.3, NumPy 2.3.5 and PyArrow 25.0.1. Fifty Python unit and regression tests passed locally (including 18 prepublication hardening tests); all three real-data reruns returned unchanged; aggregate report JavaScript passed the all-month/February filter smoke test with 168 heatmap cells. A full browser/mobile visual audit was not possible because the local Chromium wrapper was installed without its executable, and the Playwright browser was not available. No CI service or production deployment was tested.
 
 ## v0.2 staging validation
 See [staging benchmark and recovery runbook](docs/staging.md) and [measured results](reports/staging_benchmark.json). All 167,585 source rows reconcile to identical ordered fact/reject hashes under both 5,000-row and 20,000-row batches versus v0.1. No change to the analytic contract.
@@ -71,3 +73,8 @@ See [staging benchmark and recovery runbook](docs/staging.md) and [measured resu
 See [source version recovery](docs/source_versions.md) and [synthetic drill results](reports/source_replay_drill.json). The isolated CLI run loads 10 records, rejects an unreviewed 12-row revision, promotes it after explicit approval, rejects a 13-row invalid candidate without changing the good partition, and restores the original 10 rows and exact source hash. All three source versions remain available; final rerun is unchanged.
 
 Fresh offline rebuild from the archived official Q1 bytes passed the audit and matched all ordered fact, reject, manifest and zone digests; [comparison evidence](reports/source_replay_real_comparison.json).
+
+## v0.4 schema migration
+See [schema migration runbook](docs/schema_migration.md), [synthetic drift matrix](reports/schema_drift_drill.json), [migration comparison](reports/schema_migration_comparison.json), and [fresh rebuild comparison](reports/schema_fresh_comparison.json). Three legacy months gained schema and row integrity evidence only after exact replay, without changing logical facts, rejects, manifest fields or zone rows. Incomplete evidence yields INCOMPLETE, and required-field drift requires separate review. See [prepublication quality findings](docs/review_findings.md).
+
+Final review evidence: [verification results](reports/prepublication_review.json). The optional review graphic can be regenerated with Pillow: `python tools/plot_review.py review.png`. This is a local research release, not production certification.
