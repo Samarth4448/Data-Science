@@ -1,7 +1,0 @@
-__pycache__/
-*.pyc
-.venv/
-.mplconfig/
-reports/*.sqlite
-reports/predictions.csv
-*.tmp

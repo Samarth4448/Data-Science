@@ -1,0 +1,36 @@
+"use strict";
+(()=>{
+const $=x=>document.getElementById(x), fmt=(n,d=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}), cash=n=>(n<0?'−':'')+'$'+fmt(Math.abs(n)), safe=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), Q=[
+['Retail reconciliation','SELECT net_revenue, total_orders, active_customers,\n       return_rate_pct, avg_completed_order_value\nFROM kpis;'],
+['Regional performance','SELECT region, net_revenue, orders,\n       avg_completed_order_value\nFROM regional_performance\nORDER BY net_revenue DESC;'],
+['Cohort retention','SELECT acquisition_month, cohort_size,\n       repeat_customers, retention_pct\nFROM cohort_retention\nORDER BY acquisition_month;'],
+['Rank product revenue','SELECT product, category, net_revenue, revenue_rank\nFROM product_rank\nORDER BY revenue_rank;'],
+['Taxi quality ledger','SELECT month, raw_rows, accepted_rows, reject_rows,\n       ROUND(100.0 * reject_rows/raw_rows, 2) AS reject_pct,\n       raw_rows - accepted_rows - reject_rows AS discrepancy\nFROM metro_quality;'],
+['Treasury model benchmark','SELECT model, n AS forecasts, ROUND(mae_bp,2) AS mae_bp,\n       ROUND(mae_vs_baseline_bp,2) AS delta_vs_baseline\nFROM rate_forecast\nORDER BY mae_bp;'],
+['News model audit','SELECT method, articles,\n       ROUND(100 * precision_at_20_pct,2) AS precision_pct\nFROM news_model_metrics\nWHERE split = \'test\'\nORDER BY precision_pct DESC;']
+];
+let worker=null, ready=false, runId=0, timer=null, selected=0, result=null, pending=false;
+const labels=['customers (synthetic)','products (synthetic)','orders (synthetic)','sales_base (view)','kpis (view)','monthly_trend (view)','regional_performance (view)','product_rank (view)','cohort_retention (view)','metro_quality','metro_daily','rate_forecast','rate_stress','news_model_metrics','customer_segments'];
+$('schema-content').innerHTML=labels.map(x=>'<code>'+safe(x)+'</code>').join('');
+function choose(index){selected=index;$('sql-input').value=Q[index][1];$('query-title').textContent=Q[index][0];$('query-list').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));run();}
+$('query-list').innerHTML=Q.map(([name],i)=>'<button type="button" data-query="'+i+'" aria-pressed="'+(i===0)+'">'+safe(name)+'</button>').join('');
+$('query-list').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>choose(Number(b.dataset.query))));
+function connect(){ready=false;$('engine-status').textContent='STARTING SQLITE';$('run-query').disabled=true;worker=new Worker('sql-worker.js');worker.onmessage=({data})=>{
+ if(data.kind==='ready'){ready=true;$('run-query').disabled=false;$('engine-status').textContent='SQLITE '+data.version+' / LOCAL';if(pending){pending=false;run();}return;}
+ if(data.kind==='init-error'){clearTimeout(timer);$('engine-status').textContent='DATABASE UNAVAILABLE';$('result-meta').textContent='Unable to load local snapshot';$('query-result').textContent=data.message;$('run-query').disabled=true;return;}
+ if(data.id!==runId)return;clearTimeout(timer);$('run-query').disabled=false;
+ if(data.kind==='error'){$('result-meta').textContent='SQL error';$('query-result').textContent=data.message;$('csv-query').disabled=true;return;}
+ if(data.kind==='result'){result=data;$('result-meta').textContent=data.values.length+(data.truncated?'+':'')+' rows · '+data.ms+' ms local execution';let cols=data.columns,rows=data.values;$('query-result').innerHTML=rows.length?'<div class="result-scroll"><table class="result-table"><thead><tr>'+cols.map(x=>'<th scope="col">'+safe(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+safe(v===null?'NULL':v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>No rows matched.</p>';$('csv-query').disabled=!rows.length;}
+};worker.onerror=e=>{$('engine-status').textContent='WORKER ERROR';$('query-result').textContent='The local SQLite worker stopped. Reload to retry.';$('run-query').disabled=true;clearTimeout(timer);};}
+function run(){if(!ready){pending=true;return;}clearTimeout(timer);result=null;$('csv-query').disabled=true;$('run-query').disabled=true;$('result-meta').textContent='Running query…';$('query-result').textContent='';const id=++runId;worker.postMessage({kind:'query',id,sql:$('sql-input').value});timer=setTimeout(()=>{if(id!==runId)return;$('result-meta').textContent='Query stopped after 3 seconds';$('query-result').textContent='The query exceeded the browser time limit. Narrow the query or add a filter.';worker.terminate();connect();},3000);}
+$('run-query').addEventListener('click',run);$('reset-query').addEventListener('click',()=>choose(selected));$('sql-input').addEventListener('input',()=>{$('query-title').textContent='Custom query';$('query-list').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));});$('sql-input').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run();}});
+$('csv-query').addEventListener('click',()=>{if(!result)return;const quote=x=>'"'+String(x??'').replaceAll('"','""')+'"';let csv=[result.columns,...result.values].map(row=>row.map(quote).join(',')).join('\r\n'),u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='evidence-query.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);});
+$('sql-input').value=Q[0][1];pending=true;connect();
+const stress=window.PORTFOLIO_DATA.rates.stress;
+const pretty=sc=>sc.replaceAll('_',' ').replace(/\bpc(\d)/gi,'PC$1').replace(/\b(\d+)bp\b/g,'$1 bp');
+$('risk-case').innerHTML=stress.map((x,i)=>'<option value="'+i+'">'+safe(pretty(x.scenario))+'</option>').join('');
+function riskCompute(i,notional){let r=stress[i],scale=notional/1000000,exact=Number(r.discount_curve_exact_pnl_usd)*scale,linear=Number(r.key_rate_linear_pnl_usd)*scale,residual=Number(r.nonlinear_residual_usd)*scale;return{notional,exact,linear,residual,pct:100*exact/notional};}
+window.portfolioStressScenario=riskCompute;
+function risk(){let i=Number($('risk-case').value),n=Number($('notional').value),r=riskCompute(i,n),max=Math.max(Math.abs(r.exact),Math.abs(r.linear),1);$('notional-out').textContent=cash(n);$('risk-exact').textContent=cash(r.exact);$('risk-exact').className=r.exact<0?'loss':'gain';$('risk-percent').textContent=(r.pct<0?'−':'')+fmt(Math.abs(r.pct),2)+'% of book';$('risk-residual').textContent=cash(r.residual);$('risk-comparison').innerHTML=[['Exact discount-curve',r.exact],['Key-rate linear approximation',r.linear]].map(([l,v])=>'<div class="compare-row"><span>'+l+'</span><div class="compare-track"><i class="'+(v<0?'negative':'positive')+'" style="width:'+Math.abs(v)/max*100+'%"></i></div><b>'+cash(v)+'</b></div>').join('');$('risk-interpretation').textContent='The difference is '+cash(r.residual)+'. '+(r.residual>0?'Exact repricing gives a higher P&L than the linear estimate.':r.residual<0?'Exact repricing gives a lower P&L than the linear estimate.':'Both methods agree in this scenario.')+' The first-order estimate does not capture nonlinear price effects.';}
+$('risk-case').addEventListener('change',risk);$('notional').addEventListener('input',risk);risk();
+})();
