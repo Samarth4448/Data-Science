@@ -4,6 +4,8 @@
 
 This repository brings together introductory Python practice and reproducible analytics portfolio projects. The projects use synthetic or licensed public data, not confidential employer or personal data, and are intended for learning and discussion rather than claims of professional client outcomes.
 
+**[Technical review and reproducibility guide](PORTFOLIO_REVIEW.md)** — project evidence, exact run commands, and interview discussion questions by role.
+
 ## Featured projects
 
 | Project | Tools | Deliverables |
