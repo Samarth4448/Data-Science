@@ -12,6 +12,16 @@ This guide is for a technical review of the existing portfolio. Each example is 
 | Data science | [News engagement](news-engagement-analytics/README.md) | [Held-out evaluation](news-engagement-analytics/outputs/evaluation_summary.json) | Retain a simple heuristic when it wins at the actual selection capacity. |
 | Quantitative / risk analytics | [RateLab](RateLab_Treasury_Curve_Risk/README.md) | [Key-rate checks](RateLab_Treasury_Curve_Risk/reports/discount_checks.json) | Separate forecast accuracy from hypothetical interest-rate exposure. |
 
+## Inspect the work without installing Python
+
+| Artifact | What to review |
+| --- | --- |
+| [Retail KPI dashboard (PNG)](retail-sales-sql-dashboard/outputs/dashboard.png) and [editable Excel workbook](retail-sales-sql-dashboard/outputs/retail_dashboard.xlsx) | Compare net revenue, return rate and cohort retention using the stated metric definitions. Download the workbook to inspect its sheets. |
+| [Customer segmentation visual (PNG)](customer-segmentation-python/outputs/segmentation.png) | Compare the three RFM groups and the trade-off between model separation and business usefulness. |
+| [MetroPulse offline dashboard (HTML file)](metro-pulse/reports/dashboard.html) | Download the raw HTML from GitHub and open the saved file in a browser; review the month filter, daily trend, heatmap and data-quality ledger. No hosted dashboard is claimed. |
+
+These are checked-in example outputs. Read the project assumptions before interpreting the numbers; the workbook and charts are synthetic examples, and MetroPulse uses historical official NYC trip records.
+
 ## Three technical walkthroughs
 
 ### 1. SQL: why the correct join can produce the wrong KPI
